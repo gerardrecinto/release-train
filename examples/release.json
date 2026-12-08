@@ -1,0 +1,23 @@
+{
+  "name": "Retail Apps 4.12",
+  "branch": "release/4.12",
+  "head_commit": "9f3c1ab7e2d4",
+  "build": {"id": "b-8812", "commit": "9f3c1ab7e2d4", "tests_passed": true, "signed": true, "critical_findings": 0},
+  "approvals": {"qa": true, "security": true, "release_manager": false},
+  "open_blockers": 1,
+  "freezes": [{"start": "2026-12-23T00:00:00Z", "end": "2027-01-03T00:00:00Z", "reason": "holiday freeze"}],
+  "emergency": false,
+  "cherry_picks": [
+    {"id": "cp-104", "severity": "P2", "depends": [], "subject": "Fix tooltip clipping on small screens"},
+    {"id": "cp-101", "severity": "P0", "depends": [], "subject": "Fix crash when the cart is empty"},
+    {"id": "cp-103", "severity": "P1", "depends": ["cp-101"], "subject": "Fix retry after payment timeout"},
+    {"id": "cp-102", "severity": "P3", "depends": [], "subject": "Add accessibility label to the banner"}
+  ],
+  "commits": [
+    "Add store pickup option to checkout",
+    "Fix crash when the cart is empty",
+    "Fix retry after payment timeout",
+    "Update copy on the order summary",
+    "Remove the legacy promo banner"
+  ]
+}

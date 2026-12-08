@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>release-train: gate a release, order the cherry-picks, write the notes</title><meta name="description" content="A Go tool that decides whether a release candidate can be promoted, orders late fixes, and writes release notes.">
+<style>
+:root{--bg:#fff;--fg:#14171a;--mut:#5b6670;--line:#dfe4e8;--card:#f6f8fa;--acc:#0a5bd3;--ok:#0f7a3d;--bad:#b3261e;--code:#eef1f4}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1114;--fg:#e8ecef;--mut:#93a0ab;--line:#262c32;--card:#161b20;--acc:#6aa8ff;--ok:#4cc37e;--bad:#ff7b72;--code:#1c2229}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:2.2rem;line-height:1.15;margin:0 0 10px}h2{font-size:1.35rem;margin:44px 0 12px;border-top:1px solid var(--line);padding-top:24px}
+p{margin:0 0 12px}.lead{font-size:1.15rem;color:var(--mut);max-width:720px}
+a{color:var(--acc)}code,pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border-radius:6px}
+code{padding:1px 5px}pre{padding:12px 14px;overflow:auto;margin:0 0 12px}pre code{padding:0;background:none}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.btn{display:inline-block;padding:9px 16px;border-radius:8px;border:1px solid var(--line);text-decoration:none;font-weight:600;background:var(--card);color:var(--fg)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0 16px}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.mut{color:var(--mut)}
+label{display:inline-block;margin:4px 14px 4px 0;font-size:14px}input[type=number]{width:80px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+button{font:inherit;cursor:pointer;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}button:hover{border-color:var(--acc)}
+textarea,select{width:100%;font:13px ui-monospace,Menlo,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.chip{padding:3px 9px;border-radius:99px;border:1px solid var(--line);font-size:13px;background:var(--bg)}.chip.q{border-color:var(--ok);color:var(--ok);font-weight:700}
+.small{font-size:13px}footer{margin-top:48px;color:var(--mut);font-size:14px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style></head><body><main>
+
+<h1>release-train</h1>
+<p class="lead">Decide whether a release candidate can be promoted, in what order late fixes go into the release branch, and what the release notes say. One Go binary, standard library only.</p>
+<div class="btns"><a class="btn p" href="https://github.com/gerardrecinto/release-train">View on GitHub</a><a class="btn" href="#try">Try it</a></div>
+<pre><code>go run ./cmd/release-train gate examples/release.json --now 2026-12-08T10:00:00Z</code></pre>
+<h2 id="try">Edit a release and see the decision</h2>
+<p>The JSON is the same format the CLI reads. Change anything, or the time, and the three outputs update. The rules are the ones in the Go code.</p>
+<p><label>Now (UTC) <input id="now" value="2026-12-08T10:00:00Z" size="24" style="width:220px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>
+<button id="p1">Mid December</button> <button id="p2">During the holiday freeze</button></p>
+<textarea id="src" rows="22" spellcheck="false" aria-label="Release JSON"></textarea>
+<div class="card"><p><strong>Gate</strong></p><div id="gate"></div></div>
+<div class="card"><p><strong>Cherry-pick order</strong></p><pre><code id="picks"></code></pre></div>
+<div class="card"><p><strong>Release notes</strong></p><pre><code id="notes"></code></pre></div>
+<h2>Decisions</h2>
+<table>
+<tr><th>Choice</th><th>Why</th><th>Cost</th></tr>
+<tr><td>List every failing check</td><td>One run gives the whole to-do list</td><td>Longer output when many things are wrong</td></tr>
+<tr><td>A stale build is a hold</td><td>Approving a build that is not the branch head approves something that will not ship</td><td>A rebuild after a late commit</td></tr>
+<tr><td>Emergency overrides only the freeze</td><td>Signing, tests and security matter most in a rushed release</td><td>An emergency still needs a green build</td></tr>
+<tr><td>Severity among ready items</td><td>A P1 that needs a P3 would not build if applied first</td><td>A P1 can wait behind a P3</td></tr>
+</table>
+<h2>What is verified</h2>
+<p>Go tests cover every gate reason, freeze boundaries, emergency rules, bad dates, dependency order, freeze holds, cycles and notes grouping. CI runs them. The page runs a port of the same rules in JavaScript and matches the CLI on the example. Not verified: it has not been wired into a real pipeline, and the release here is invented.</p>
+
+<footer>Source and tests: <a href="https://github.com/gerardrecinto/release-train">github.com/gerardrecinto/release-train</a>. MIT licensed.</footer>
+</main><script>const EX={
+  "name": "Retail Apps 4.12",
+  "branch": "release/4.12",
+  "head_commit": "9f3c1ab7e2d4",
+  "build": {
+    "id": "b-8812",
+    "commit": "9f3c1ab7e2d4",
+    "tests_passed": true,
+    "signed": true,
+    "critical_findings": 0
+  },
+  "approvals": {
+    "qa": true,
+    "security": true,
+    "release_manager": false
+  },
+  "open_blockers": 1,
+  "freezes": [
+    {
+      "start": "2026-12-23T00:00:00Z",
+      "end": "2027-01-03T00:00:00Z",
+      "reason": "holiday freeze"
+    }
+  ],
+  "emergency": false,
+  "cherry_picks": [
+    {
+      "id": "cp-104",
+      "severity": "P2",
+      "depends": [],
+      "subject": "Fix tooltip clipping on small screens"
+    },
+    {
+      "id": "cp-101",
+      "severity": "P0",
+      "depends": [],
+      "subject": "Fix crash when the cart is empty"
+    },
+    {
+      "id": "cp-103",
+      "severity": "P1",
+      "depends": [
+        "cp-101"
+      ],
+      "subject": "Fix retry after payment timeout"
+    },
+    {
+      "id": "cp-102",
+      "severity": "P3",
+      "depends": [],
+      "subject": "Add accessibility label to the banner"
+    }
+  ],
+  "commits": [
+    "Add store pickup option to checkout",
+    "Fix crash when the cart is empty",
+    "Fix retry after payment timeout",
+    "Update copy on the order summary",
+    "Remove the legacy promo banner"
+  ]
+}
+const $=id=>document.getElementById(id);
+const RANK={P0:0,P1:1,P2:2,P3:3};
+function short(c){return c.length>8?c.slice(0,8):c}
+function activeFreeze(fz,t){for(const f of fz){const s=Date.parse(f.start),e=Date.parse(f.end);if(isNaN(s)||isNaN(e))throw new Error('bad freeze date');if(t>=s&&t<e)return f}return null}
+function gate(r,t){const w=[];
+ if(r.build.commit!==r.head_commit)w.push(`build ${r.build.id} is of ${short(r.build.commit)} but ${r.branch} is at ${short(r.head_commit)}: rebuild`);
+ if(!r.build.tests_passed)w.push('tests have not passed on this build');
+ if(!r.build.signed)w.push('build is not signed');
+ if(r.build.critical_findings>0)w.push(`${r.build.critical_findings} critical security findings open`);
+ [['QA','qa'],['Security','security'],['Release manager','release_manager']].forEach(([n,k])=>{if(!r.approvals[k])w.push(n+' approval missing')});
+ if(r.open_blockers>0)w.push(`${r.open_blockers} open release blockers`);
+ const f=activeFreeze(r.freezes||[],t);if(f&&!r.emergency)w.push(`change freeze until ${f.end} (${f.reason})`);
+ return w}
+function order(picks,frozen){const by={};for(const p of picks){if(!(p.severity in RANK))throw new Error(`${p.id}: severity must be P0 to P3, got "${p.severity}"`);if(by[p.id])throw new Error('duplicate cherry-pick '+p.id);by[p.id]=p}
+ for(const p of picks)for(const d of p.depends||[])if(!by[d])throw new Error(`${p.id} depends on ${d}, which is not in the queue`);
+ const ok=p=>!frozen||RANK[p.severity]<=1;const held=picks.filter(p=>!ok(p));const rem=new Set(picks.filter(ok).map(p=>p.id));const done=new Set(),apply=[];
+ while(rem.size){const ready=[...rem].map(i=>by[i]).filter(p=>(p.depends||[]).every(d=>done.has(d)));
+  if(!ready.length)throw new Error('cannot order '+[...rem].sort().join(', ')+': a dependency cycle, or a dependency held by the freeze');
+  ready.sort((a,b)=>RANK[a.severity]-RANK[b.severity]||(a.id<b.id?-1:1));apply.push(ready[0]);done.add(ready[0].id);rem.delete(ready[0].id)}
+ return{apply,held}}
+function notes(subs){const g={};subs.map(s=>s.trim()).filter(Boolean).forEach(s=>{const h=s.split(' ')[0].toLowerCase();
+  const k=['fix','fixes','fixed'].includes(h)?'Fixes':['add','adds','added'].includes(h)?'Additions':['remove','removes','removed','delete','deleted'].includes(h)?'Removals':'Changes';(g[k]=g[k]||[]).push(s)});
+ return['Additions','Fixes','Changes','Removals'].filter(k=>g[k]).map(k=>k+'\n'+g[k].map(s=>'- '+s).join('\n')).join('\n\n')+'\n'}
+function esc(x){return x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function run(){let r;try{r=JSON.parse($('src').value)}catch(e){$('gate').innerHTML='<span class="bad">Not valid JSON: '+esc(e.message)+'</span>';$('picks').textContent='';$('notes').textContent='';return}
+ const t=Date.parse($('now').value);if(isNaN(t)){$('gate').innerHTML='<span class="bad">Time must look like 2026-12-08T10:00:00Z</span>';return}
+ try{const w=gate(r,t);$('gate').innerHTML=w.length?`<span class="bad">HOLD</span> ${esc(r.name)}<ul>${w.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`:`<span class="ok">READY</span> ${esc(r.name)}: build ${esc(r.build.id)} can be promoted`}catch(e){$('gate').innerHTML='<span class="bad">'+esc(e.message)+'</span>'}
+ try{const f=activeFreeze(r.freezes||[],t);const o=order(r.cherry_picks||[],!!f&&!r.emergency);
+  $('picks').textContent=o.apply.map((p,i)=>`${i+1}. ${p.severity}  ${p.id}  ${p.subject||''}`).concat(o.held.map(p=>`held by freeze: ${p.severity}  ${p.id}  ${p.subject||''}`)).join('\n')}catch(e){$('picks').textContent='error: '+e.message}
+ $('notes').textContent=notes(r.commits||[])}
+$('src').value=JSON.stringify(EX,null,2);$('src').addEventListener('input',run);$('now').addEventListener('input',run);
+$('p1').onclick=()=>{$('now').value='2026-12-08T10:00:00Z';run()};$('p2').onclick=()=>{$('now').value='2026-12-24T10:00:00Z';run()};run();
+</script></body></html>
