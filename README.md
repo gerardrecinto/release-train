@@ -45,4 +45,6 @@ Every failing check is listed in one run. Cherry-picks are applied dependencies 
 
 Not verified: it has not been wired into a real pipeline, and the example release is invented.
 
+Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md). Good first issues are labelled.
+
 MIT licensed.
